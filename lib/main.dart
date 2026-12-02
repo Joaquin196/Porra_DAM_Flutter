@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
-import 'features/bienvenida/pantalla_bienvenida.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'app/router.dart';
 
 void main() {
-  runApp(const MiAppPorraDAM());
+  runApp(
+    const ProviderScope(
+      child: MainApp(),
+    ),
+  );
 }
 
-class MiAppPorraDAM extends StatelessWidget {
-  const MiAppPorraDAM({super.key});
+class MainApp extends ConsumerWidget {
+  const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goRouter = ref.watch(routerProvider);
+
+    return MaterialApp.router(
       title: 'Porra DAM',
-      home: PantallaBienvenida(),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        useMaterial3: true,
+      ),
+      routerConfig: goRouter,
     );
   }
 }
