@@ -12,6 +12,8 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
   final TextEditingController _aliasController = TextEditingController();
   final TextEditingController _codigoController = TextEditingController();
 
+  // Se asegura de liberar los controladores de texto cuando el widget 
+  // se elimina del árbol de widgets para evitar fugas de memoria.
   @override
   void dispose() {
     _aliasController.dispose();
@@ -110,6 +112,7 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
+                        // Usamos trim() para eliminar espacios en blanco al inicio y al final del texto ingresado.
                         onPressed: () {
                           final alias = _aliasController.text.trim();
                           final codigo = _codigoController.text.trim();

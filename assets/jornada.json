@@ -1,0 +1,20 @@
+[
+  {
+    "id": 0,
+    "equipoLocal": "Atlético Madrid",
+    "equipoVisitante": "Real Madrid",
+    "fechaLimite": "Sáb 12 oct - 16:00"
+  },
+  {
+    "id": 1,
+    "equipoLocal": "FC Barcelona",
+    "equipoVisitante": "Villarreal CF",
+    "fechaLimite": "Sáb 12 oct - 18:30"
+  },
+  {
+    "id": 2,
+    "equipoLocal": "Sevilla FC",
+    "equipoVisitante": "Real Sociedad",
+    "fechaLimite": "Dom 13 oct - 21:00"
+  }
+]

@@ -1,10 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../jornada/providers/pronosticos_provider.dart';
 
-class PantallaResultados extends StatelessWidget {
+class PantallaResultados extends ConsumerWidget {
   const PantallaResultados({super.key});
 
+  // Función lógica para calcular los puntos de un partido comparando pronóstico y resultado oficial
+  int _calcularPuntos(int golesPronosticoLocal, int golesPronosticoVisitante, int golesRealLocal, int golesRealVisitante) {
+    // 1. Pleno / Resultado Exacto (+3 puntos)
+    if (golesPronosticoLocal == golesRealLocal && golesPronosticoVisitante == golesRealVisitante) {
+      return 3;
+    }
+
+    // 2. Acierto de Ganador / Signo o Empate (+1 punto)
+    bool pronosticoEmpate = golesPronosticoLocal == golesPronosticoVisitante;
+    bool resultadoEmpate = golesRealLocal == golesRealVisitante;
+
+    bool pronosticoLocalGana = golesPronosticoLocal > golesPronosticoVisitante;
+    bool resultadoLocalGana = golesRealLocal > golesRealVisitante;
+
+    bool pronosticoVisitanteGana = golesPronosticoLocal < golesPronosticoVisitante;
+    bool resultadoVisitanteGana = golesRealLocal < golesRealVisitante;
+
+    if ((pronosticoEmpate && resultadoEmpate) ||
+        (pronosticoLocalGana && resultadoLocalGana) ||
+        (pronosticoVisitanteGana && resultadoVisitanteGana)) {
+      return 1;
+    }
+
+    // 3. Fallo total (0 puntos)
+    return 0;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Obtenemos el mapa de pronósticos que el usuario guardó en el provider
+    final pronosticos = ref.watch(pronosticosProvider);
+
+    // Resultados oficiales simulados de los partidos (id 0, 1, 2)
+    final Map<int, List<int>> resultadosOficiales = {
+      0: [2, 1],
+      1: [3, 0],
+      2: [1, 1],
+    };
+
+    // Calculamos los puntos totales sumando lo de cada partido
+    int puntosTotales = 0;
+    resultadosOficiales.forEach((idPartido, resReal) {
+      final pronosticoUser = pronosticos[idPartido];
+      if (pronosticoUser != null) {
+        puntosTotales += _calcularPuntos(
+          pronosticoUser.local,
+          pronosticoUser.visitante,
+          resReal[0],
+          resReal[1],
+        );
+      }
+    });
+
     return Scaffold(
       backgroundColor: Colors.grey[900],
       body: Stack(
@@ -24,7 +77,7 @@ class PantallaResultados extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Cabecera superior
+                // Cabecera superior con los puntos totales dinámicos
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                   child: Row(
@@ -40,9 +93,9 @@ class PantallaResultados extends StatelessWidget {
                           color: Colors.green[100],
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
-                          '38 pts',
-                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
+                        child: Text(
+                          '$puntosTotales pts',
+                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                       ),
                     ],
@@ -65,7 +118,7 @@ class PantallaResultados extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
 
-                        // Tarjeta blanca con los resultados oficiales
+                        // Tarjeta blanca con los resultados oficiales calculados desde Riverpod
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -74,11 +127,17 @@ class PantallaResultados extends StatelessWidget {
                           ),
                           child: Column(
                             children: [
-                              _buildResultadoItem('Atlético Madrid', '2', '1', 'Real Madrid', '+3 pts'),
+                              _buildResultadoItem(
+                                ref, 0, 'Atlético Madrid', 2, 1, 'Real Madrid',
+                              ),
                               const Divider(height: 24),
-                              _buildResultadoItem('FC Barcelona', '3', '0', 'Villarreal CF', '+1 pt'),
+                              _buildResultadoItem(
+                                ref, 1, 'FC Barcelona', 3, 0, 'Villarreal CF',
+                              ),
                               const Divider(height: 24),
-                              _buildResultadoItem('Sevilla FC', '1', '1', 'Real Sociedad', '+0 pts'),
+                              _buildResultadoItem(
+                                ref, 2, 'Sevilla FC', 1, 1, 'Real Sociedad',
+                              ),
                             ],
                           ),
                         ),
@@ -94,9 +153,18 @@ class PantallaResultados extends StatelessWidget {
     );
   }
 
-  // Widget auxiliar para cada línea de resultado con sus puntos conseguidos
-  Widget _buildResultadoItem(String local, String golesLocal, String golesVisitante, String visitante, String puntos) {
-    bool esAcierto = puntos.contains('+3') || puntos.contains('+1');
+  // Widget auxiliar que calcula y pinta el resultado y los puntos obtenidos para cada partido
+  Widget _buildResultadoItem(WidgetRef ref, int partidoId, String local, int golesRealL, int golesRealV, String visitante) {
+    final pronosticos = ref.watch(pronosticosProvider);
+    final pronostico = pronosticos[partidoId];
+
+    int ptsObtenidos = 0;
+    if (pronostico != null) {
+      ptsObtenidos = _calcularPuntos(pronostico.local, pronostico.visitante, golesRealL, golesRealV);
+    }
+
+    String textoPuntos = ptsObtenidos > 0 ? '+$ptsObtenidos pts' : '0 pts';
+    if (ptsObtenidos == 1) textoPuntos = '+1 pt';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -119,21 +187,34 @@ class PantallaResultados extends StatelessWidget {
           ),
         ),
 
-        // Marcador oficial fijo
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Text(
-            '$golesLocal - $golesVisitante',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          ),
+        // Marcador oficial fijo y puntos obtenidos a su lado
+        Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                '$golesRealL - $golesRealV',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              textoPuntos,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: ptsObtenidos > 0 ? Colors.green[700] : Colors.grey,
+              ),
+            ),
+          ],
         ),
 
-        // Equipo Visitante y Puntos
+        // Equipo Visitante
         Expanded(
           flex: 4,
           child: Row(
