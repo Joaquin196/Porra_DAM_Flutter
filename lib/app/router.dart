@@ -7,6 +7,7 @@ import '../features/bienvenida/providers/alias_provider.dart';
 import '../features/jornada/pantalla_jornada.dart';
 import '../features/resultados/pantalla_resultados.dart';
 import '../features/clasificacion/pantalla_clasificacion.dart';
+import '../features/perfil/pantalla_perfil.dart';
 import 'scaffold_principal.dart';
 
 // El routerProvider es un proveedor de GoRouter que define la configuración de enrutamiento de la aplicación.
@@ -16,10 +17,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/jornadas',
     // Si el alias no está configurado y el usuario no está en la pantalla de bienvenida, se redirige a '/bienvenida'.
     redirect: (context, state) {
-      final alias = ref.read(aliasProvider);
+      final datosUsuario = ref.read(aliasProvider);
       final enBienvenida = state.matchedLocation == '/bienvenida';
 
-      if (alias.isEmpty && !enBienvenida) {
+      if (datosUsuario.alias.isEmpty && !enBienvenida) {
         return '/bienvenida';
       }
       return null;
@@ -47,12 +48,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/perfil',
-            builder: (context, state) => Scaffold(
-              backgroundColor: Colors.grey[900],
-              body: const Center(
-                child: Text('Pantalla de Perfil', style: TextStyle(color: Colors.white, fontSize: 18)),
-              ),
-            ),
+            builder: (context, state) => const PantallaPerfil(),
           ),
         ],
       ),

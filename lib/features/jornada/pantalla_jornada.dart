@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:porra_dam/features/resultados/pantalla_resultados.dart'; 
-import 'package:porra_dam/features/clasificacion/pantalla_clasificacion.dart';
+import 'package:go_router/go_router.dart';
 import 'models/partido.dart';
 import 'models/pronostico.dart';
+import 'providers/borrador_goles_provider.dart';
 import 'providers/pronosticos_provider.dart';
 
 class PantallaJornada extends ConsumerStatefulWidget {
@@ -16,12 +16,7 @@ class PantallaJornada extends ConsumerStatefulWidget {
 }
 
 class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
-  int _selectedIndex = 0;
-
-  // Mapa local para manejar los goles mientras el usuario los edita en pantalla
-  final Map<int, List<int>> _goles = {};
-
-  // Variable para almacenar el futuro y evitar recargas al hacer setState
+  // Variable para almacenar el futuro y evitar recargas al reconstruir
   late Future<List<Partido>> _partidosFuture;
 
   @override
@@ -38,8 +33,14 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
   }
 
   // Función lógica para calcular los puntos de un partido
-  int _calcularPuntos(int golesPronosticoLocal, int golesPronosticoVisitante, int golesRealLocal, int golesRealVisitante) {
-    if (golesPronosticoLocal == golesRealLocal && golesPronosticoVisitante == golesRealVisitante) {
+  int _calcularPuntos(
+    int golesPronosticoLocal,
+    int golesPronosticoVisitante,
+    int golesRealLocal,
+    int golesRealVisitante,
+  ) {
+    if (golesPronosticoLocal == golesRealLocal &&
+        golesPronosticoVisitante == golesRealVisitante) {
       return 3; // Pleno / Resultado Exacto
     }
 
@@ -61,8 +62,10 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
 
   @override
   Widget build(BuildContext context) {
-    // Escuchamos el provider para calcular los puntos totales en tiempo real
+    // Escuchamos los pronósticos guardados para los puntos totales
     final pronosticos = ref.watch(pronosticosProvider);
+    // Escuchamos el borrador de goles para que no se pierda al cambiar de pestaña
+    final borradorGoles = ref.watch(borradorGolesProvider);
 
     final Map<int, List<int>> resultadosOficiales = {
       0: [2, 1],
@@ -83,42 +86,15 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
       }
     });
 
-    // Lista de pantallas para cada pestaña de la barra inferior
-    final List<Widget> pantallas = [
-      _buildVistaJornada(context, puntosTotales),    
-      const PantallaResultados(),       
-      const PantallaClasificacion(),   
-      _buildVistaTemporal('Mi Perfil'),     
-    ];
-
-    return Scaffold(
-      backgroundColor: Colors.grey[900],
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pantallas,
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Colors.green[700],
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Jornada'),
-          BottomNavigationBarItem(icon: Icon(Icons.sports_soccer), label: 'Resultados'),
-          BottomNavigationBarItem(icon: Icon(Icons.swap_vert), label: 'Clasificación'),
-          BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
-        ],
-      ),
-    );
+    return _buildVistaJornada(context, puntosTotales, borradorGoles);
   }
 
-  // Vista de la jornada recibiendo los puntos totales calculados
-  Widget _buildVistaJornada(BuildContext context, int puntosTotales) {
+  // Vista de la jornada recibiendo los puntos totales calculados y el borrador actual
+  Widget _buildVistaJornada(
+    BuildContext context,
+    int puntosTotales,
+    Map<int, List<int>> borradorGoles,
+  ) {
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -140,7 +116,7 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => context.go('/bienvenida'),
                     ),
                     const Text(
                       'Porra DAM',
@@ -166,13 +142,14 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
                 child: FutureBuilder<List<Partido>>(
                   future: _partidosFuture,
                   builder: (context, snapshot) {
-                    // Usamos un if-else para manejar los diferentes estados del FutureBuilder: loading, error y data.
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator(color: Colors.green));
                     } else if (snapshot.hasError) {
                       return Center(
-                        child: Text('Error al cargar partidos: ${snapshot.error}',
-                            style: const TextStyle(color: Colors.white)),
+                        child: Text(
+                          'Error al cargar partidos: ${snapshot.error}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
                       );
                     } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
                       return const Center(
@@ -215,7 +192,7 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          
+
                           // Contenedor blanco con la lista de partidos generada dinámicamente
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -232,14 +209,20 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
                               separatorBuilder: (context, index) => const Divider(height: 24),
                               itemBuilder: (context, index) {
                                 final partido = partidos[index];
-                                return _buildPartidoItem(partido.id, partido.equipoLocal, partido.equipoVisitante);
+                                final golesPartido = borradorGoles[partido.id] ?? [0, 0];
+                                return _buildPartidoItem(
+                                  partido.id,
+                                  partido.equipoLocal,
+                                  partido.equipoVisitante,
+                                  golesPartido,
+                                );
                               },
                             ),
                           ),
-                          
+
                           const SizedBox(height: 20),
-                          
-                          // Botón para guardar pronósticos y enviarlos al pronosticosProvider
+
+                          // Botón para guardar pronósticos definitivos en pronosticosProvider
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -253,7 +236,8 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
                               ),
                               onPressed: () {
                                 final notifier = ref.read(pronosticosProvider.notifier);
-                                _goles.forEach((partidoId, golesList) {
+                                final golesActuales = ref.read(borradorGolesProvider);
+                                golesActuales.forEach((partidoId, golesList) {
                                   notifier.guardar(
                                     Pronostico(
                                       partidoId: partidoId,
@@ -287,27 +271,18 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
     );
   }
 
-  Widget _buildVistaTemporal(String titulo) {
-    return Center(
-      child: Text(
-        'Pantalla de $titulo en construcción',
-        style: const TextStyle(color: Colors.white, fontSize: 18),
-      ),
-    );
-  }
-
   // Widget auxiliar que construye cada item de partido con los contadores de goles
-  Widget _buildPartidoItem(int index, String local, String visitante) {
-    _goles.putIfAbsent(index, () => [0, 0]);
-
-    // Usamos un Row para mostrar el equipo local, los contadores de goles y el equipo visitante
+  Widget _buildPartidoItem(
+    int partidoId,
+    String local,
+    String visitante,
+    List<int> golesPartido,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           flex: 4,
-
-          // Equipo Local
           child: Row(
             children: [
               const Icon(Icons.shield, color: Colors.blueGrey, size: 26),
@@ -322,14 +297,12 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
             ],
           ),
         ),
-        // Contador de goles para el equipo local
-        _buildContadorGoles(index, 0),
+        _buildContadorGoles(partidoId, 0, golesPartido[0]),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 4.0),
           child: Text('-', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         ),
-        // Contador de goles para el equipo visitante
-        _buildContadorGoles(index, 1),
+        _buildContadorGoles(partidoId, 1, golesPartido[1]),
         Expanded(
           flex: 4,
           child: Row(
@@ -353,7 +326,7 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
   }
 
   // Widget auxiliar que construye un contador de goles con botones de incremento y decremento
-  Widget _buildContadorGoles(int partidoIndex, int equipoIndex) {
+  Widget _buildContadorGoles(int partidoId, int equipoIndex, int valorActual) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -364,7 +337,7 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${_goles[partidoIndex]![equipoIndex]}',
+            '$valorActual',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
           const SizedBox(width: 2),
@@ -373,19 +346,13 @@ class _PantallaJornadaState extends ConsumerState<PantallaJornada> {
             children: [
               InkWell(
                 onTap: () {
-                  setState(() {
-                    _goles[partidoIndex]![equipoIndex]++;
-                  });
+                  ref.read(borradorGolesProvider.notifier).incrementar(partidoId, equipoIndex);
                 },
                 child: const Icon(Icons.keyboard_arrow_up, size: 14, color: Colors.grey),
               ),
               InkWell(
                 onTap: () {
-                  setState(() {
-                    if (_goles[partidoIndex]![equipoIndex] > 0) {
-                      _goles[partidoIndex]![equipoIndex]--;
-                    }
-                  });
+                  ref.read(borradorGolesProvider.notifier).decrementar(partidoId, equipoIndex);
                 },
                 child: const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.grey),
               ),

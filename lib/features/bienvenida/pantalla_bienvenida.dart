@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:porra_dam/features/jornada/pantalla_jornada.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:porra_dam/features/bienvenida/providers/alias_provider.dart';
 
-class PantallaBienvenida extends StatefulWidget {
+class PantallaBienvenida extends ConsumerStatefulWidget {
   const PantallaBienvenida({super.key});
 
   @override
-  State<PantallaBienvenida> createState() => _PantallaBienvenidaState();
+  ConsumerState<PantallaBienvenida> createState() => _PantallaBienvenidaState();
 }
 
-class _PantallaBienvenidaState extends State<PantallaBienvenida> {
+class _PantallaBienvenidaState extends ConsumerState<PantallaBienvenida> {
   final TextEditingController _aliasController = TextEditingController();
   final TextEditingController _codigoController = TextEditingController();
 
-  // Se asegura de liberar los controladores de texto cuando el widget 
-  // se elimina del árbol de widgets para evitar fugas de memoria.
   @override
   void dispose() {
     _aliasController.dispose();
@@ -27,20 +27,13 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Imagen de fondo
           Image.asset(
             'assets/images/fondo_estadio.png',
             fit: BoxFit.cover,
           ),
-
-          // Capa semitransparente
           const DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.black54,
-            ),
+            decoration: BoxDecoration(color: Colors.black54),
           ),
-
-          // Contenido perfectamente centrado y con scroll de respaldo
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -63,8 +56,6 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                       style: TextStyle(color: Colors.white70, fontSize: 16),
                     ),
                     const SizedBox(height: 32),
-                    
-                    // Tarjeta blanca con los campos de formulario
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -99,8 +90,6 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                       ),
                     ),
                     const SizedBox(height: 24),
-
-                    // Botón de entrada con Navigator.push a PantallaJornada
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
@@ -112,12 +101,10 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        // Usamos trim() para eliminar espacios en blanco al inicio y al final del texto ingresado.
                         onPressed: () {
                           final alias = _aliasController.text.trim();
                           final codigo = _codigoController.text.trim();
 
-                          // Validación sencilla
                           if (alias.isEmpty || codigo.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -128,13 +115,12 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                             return;
                           }
 
-                          // Navegación a la pantalla de la jornada
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const PantallaJornada(),
-                            ),
-                          );
+                          ref.read(aliasProvider.notifier).guardarDatos(
+                                alias: alias,
+                                codigo: codigo,
+                              );
+
+                          context.go('/jornadas');
                         },
                         child: const Text(
                           'Entrar en la porra →',
